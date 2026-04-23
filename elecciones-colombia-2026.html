@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Análisis de Propuestas - Colombia 2026</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 100%;
+            margin: 0;
+            padding: 15px;
+            background-color: #f9f9f9;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #0066cc;
+        }
+        .question {
+            background-color: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .result-container {
+            background-color: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .graph-container {
+            width: 100%;
+            height: 300px;
+            position: relative;
+            border: 1px solid #ddd;
+            margin: 20px 0;
+            background-color: #fefefe;
+        }
+        .candidate-dot {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #0066cc;
+            transform: translate(-50%, -50%);
+            cursor: pointer;
+        }
+        .candidate-dot:hover::after {
+            content: attr(data-name);
+            position: absolute;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #333;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+        .axis {
+            position: absolute;
+            color: #666;
+            font-size: 12px;
+        }
+        .axis.x-axis {
+            bottom: -20px;
+            left: 0;
+            width: 100%;
+            text-align: center;
+        }
+        .axis.y-axis {
+            top: 50%;
+            left: -30px;
+            transform: translateY(-50%) rotate(-90deg);
+        }
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        .data-table th, .data-table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        .data-table th {
+            background-color: #f2f2f2;
+        }
+        .warning {
+            color: #d9534f;
+            font-size: 14px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Análisis de Propuestas Electorales 2026</h1>
+        <p>Sistema de posicionamiento basado en propuestas concretas</p>
+    </div>
+
+    <div id="quiz-container">
+        <!-- Las 13 preguntas van aquí (igual que antes) -->
+        <!-- ... -->
+    </div>
+
+    <div class="result-container" id="result" style="display: none;">
+        <h2>Resultados del Análisis</h2>
+
+        <div class="graph-container" id="graph">
+            <div class="axis x-axis">Eje Económico (izquierda: más intervención | derecha: menos intervención)</div>
+            <div class="axis y-axis">Eje Social (abajo: más conservador | arriba: más progresista)</div>
+        </div>
+
+        <h3>Distribución porcentual por eje:</h3>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Candidato</th>
+                    <th>Posición Económica</th>
+                    <th>Posición Social</th>
+                    <th>Propuestas Analizadas</th>
+                </tr>
+            </thead>
+            <tbody id="results-table">
+                <!-- Se llenará con JavaScript -->
+            </tbody>
+        </table>
+
+        <h3>Temas clave identificados:</h3>
+        <ul id="key-themes">
+            <!-- Se llenará con JavaScript -->
+        </ul>
+
+        <div class="warning">
+            <strong>Advertencias:</strong>
+            <ul>
+                <li>Este análisis se basa únicamente en propuestas declaradas, no en acciones históricas</li>
+                <li>La posición final es un promedio que puede no reflejar matices individuales</li>
+                <li>No se consideran factores como viabilidad o contexto de implementación</li>
+                <li>Candidatos con menos de 3 propuestas válidas no aparecen en el gráfico</li>
+            </ul>
+        </div>
+
+        <button onclick="restartQuiz()">Reiniciar Análisis</button>
+    </div>
+
+    <script>
+        // Inicializar Telegram WebApp
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+
+        // Datos estructurados de candidatos (sin etiquetas ideológicas)
+        const candidatesData = [
+            {
+                name: "Iván Cepeda",
+                proposals: [
+                    {theme: "seguridad", position: "enfoque_comunitario", intensity: "alta"},
+                    {theme: "paz", position: "continuar_dialogos", intensity: "alta"},
+                    {theme: "drogas", position: "legalizacion_parcial", intensity: "media"},
+                    {theme: "economia", position: "impuestos_progresivos", intensity: "alta"},
+                    {theme: "salud", position: "modelo_publico", intensity: "alta"},
+                    {theme: "educacion", position: "inversion_publica", intensity: "media"}
+                ]
+            },
+            {
+                name: "Paloma Valencia",
+                proposals: [
+                    {theme: "seguridad", position: "aumentar_fuerza", intensity: "alta"},
+                    {theme: "paz", position: "terminar_dialogos", intensity: "alta"},
+                    {theme: "drogas", position: "prohibicion_total", intensity: "alta"},
+                    {theme: "economia", position: "reducir_impuestos", intensity: "alta"},
+                    {theme: "salud", position: "modelo_mixto", intensity: "media"},
+                    {theme: "corrupcion", position: "tecnologia_transparencia", intensity: "media"}
+                ]
+            },
+            // Resto de candidatos con sus propuestas específicas...
+            {
+                name: "Sergio Fajardo",
+                proposals: [
+                    {theme: "seguridad", position: "reforma_institucional", intensity: "media"},
+                    {theme: "educacion", position: "enfoque_tecnologico", intensity: "alta"},
+                    {theme: "salud", position: "intervencion_urgente", intensity: "alta"},
+                    {theme: "economia", position: "equilibrio_fiscal", intensity: "media"},
+                    {theme: "corrupcion", position: "sistema_institucional", intensity: "alta"}
+                ]
+            }
+        ];
+
+        // Tabla de mapeo fija (sin interpretación narrativa)
+        const mappingTable = {
+            // Seguridad
+            "seguridad_enfoque_comunitario": {econ: 0, soc: 1},
+            "seguridad_aumentar_fuerza": {econ: 0, soc: -1},
+            "seguridad_reforma_institucional": {econ: 0, soc: 0.5},
+
+            // Paz
+            "paz_continuar_dialogos": {econ: -0.5, soc: 1},
+            "paz_terminar_dialogos": {econ: 0, soc: -1},
+
+            // Drogas
+            "drogas_legalizacion_parcial": {econ: 0, soc: 1},
+            "drogas_prohibicion_total": {econ: 0, soc: -1},
+
+            // Economía
+            "economia_impuestos_progresivos": {econ: -1, soc: 0.5},
+            "economia_reducir_impuestos": {econ: 1, soc: -0.5},
+            "economia_equilibrio_fiscal": {econ: 0, soc: 0},
+
+            // Salud
+            "salud_modelo_publico": {econ: -1, soc: 0.5},
+            "salud_modelo_mixto": {econ: 0, soc: 0},
+            "salud_intervencion_urgente": {econ: -0.5, soc: 0.5},
+
+            // Educación
+            "educacion_inversion_publica": {econ: -0.8, soc: 0.5},
+            "educacion_enfoque_tecnologico": {econ: 0, soc: 0.8},
+
+            // Corrupción
+            "corrupcion_sistema_institucional": {econ: 0, soc: 0.7},
+            "corrupcion_tecnologia_transparencia": {econ: 0.2, soc: 0.5}
+        };
+
+        // Función para calcular posiciones
+        function calculatePositions() {
+            const results = [];
+
+            candidatesData.forEach(candidate => {
+                let totalEcon = 0;
+                let totalSoc = 0;
+                let validProposals = 0;
+                const themes = new Set();
+
+                candidate.proposals.forEach(proposal => {
+                    const key = `${proposal.theme}_${proposal.position}`;
+                    if (mappingTable[key]) {
+                        const weights = mappingTable[key];
+                        // Aplicar intensidad
+                        const multiplier = proposal.intensity === "alta" ? 1.2 :
+                                          proposal.intensity === "media" ? 1.0 : 0.8;
+
+                        totalEcon += weights.econ * multiplier;
+                        totalSoc += weights.soc * multiplier;
+                        validProposals++;
+                        themes.add(proposal.theme);
+                    }
+                });
+
+                // Normalización (solo si hay suficientes propuestas)
+                if (validProposals >= 3) {
+                    const avgEcon = totalEcon / validProposals;
+                    const avgSoc = totalSoc / validProposals;
+
+                    // Normalizar a rango -10 a 10 para visualización
+                    const normalizedEcon = avgEcon * 5; // Escala para mejor visualización
+                    const normalizedSoc = avgSoc * 5;
+
+                    results.push({
+                        name: candidate.name,
+                        econ: normalizedEcon,
+                        soc: normalizedSoc,
+                        proposals: validProposals,
+                        themes: Array.from(themes)
+                    });
+                }
+            });
+
+            return results;
+        }
+
+        // Función para mostrar resultados
+        function showResult(userAnswers) {
+            // Calcula posiciones de candidatos
+            const candidatePositions = calculatePositions();
+
+            // Calcula posición del usuario (mismo método)
+            const userProposals = [];
+            const themeMapping = {
+                1: {theme: "seguridad", positions: {
+                    A: "enfoque_comunitario",
+                    B: "aumentar_fuerza",
+                    C: "mano_dura",
+                    D: "reforma_institucional"
+                }},
+                2: {theme: "paz", positions: {
+                    A: "continuar_dialogos",
+                    B: "nueva_ley_sometimiento",
+                    C: "terminar_dialogos",
+                    D: "terminar_dialogos"
+                }},
+                // Mapeo completo para todas las preguntas...
+                11: {theme: "energia", positions: {
+                    A: "transicion_total",
+                    B: "reactivar_petroleo",
+                    C: "fracking_condicionado",
+                    D: "mercados_carbono"
+                }}
+            };
+
+            userAnswers.forEach((answer, index) => {
+                const questionTheme = themeMapping[index+1];
+                if (questionTheme && answer) {
+                    userProposals.push({
+                        theme: questionTheme.theme,
+                        position: questionTheme.positions[answer],
+                        intensity: "media" // Asumimos intensidad media para respuestas de usuario
+                    });
+                }
+            });
+
+            // Calcula posición del usuario
+            let userEcon = 0;
+            let userSoc = 0;
+            let userValid = 0;
+
+            userProposals.forEach(proposal => {
+                const key = `${proposal.theme}_${proposal.position}`;
+                if (mappingTable[key]) {
+                    const weights = mappingTable[key];
+                    const multiplier = proposal.intensity === "alta" ? 1.2 :
+                                      proposal.intensity === "media" ? 1.0 : 0.8;
+
+                    userEcon += weights.econ * multiplier;
+                    userSoc += weights.soc * multiplier;
+                    userValid++;
+                }
+            });
+
+            const userPosition = {
+                name: "Tu posición",
+                econ: userValid > 0 ? (userEcon / userValid) * 5 : 0,
+                soc: userValid > 0 ? (userSoc / userValid) * 5 : 0,
+                proposals: userValid,
+                themes: []
+            };
+
+            // Combina resultados
+            const allResults = [...candidatePositions, userPosition];
+
+            // Dibuja gráfico
+            drawGraph(allResults);
+
+            // Muestra tabla de resultados
+            showResultsTable(allResults);
+
+            // Muestra temas clave
+            showKeyThemes(allResults);
+
+            // Muestra resultados
+            document.getElementById('quiz-container').style.display = 'none';
+            document.getElementById('result').style.display = 'block';
+        }
+
+        // Función para dibujar gráfico
+        function drawGraph(results) {
+            const graph = document.getElementById('graph');
+            graph.innerHTML = '';
+            graph.innerHTML = `
+                <div class="axis x-axis">Eje Económico (izquierda: más intervención | derecha: menos intervención)</div>
+                <div class="axis y-axis">Eje Social (abajo: más conservador | arriba: más progresista)</div>
+            `;
+
+            // Encuentra rangos para escalar
+            let minEcon = 0, maxEcon = 0, minSoc = 0, maxSoc = 0;
+            results.forEach(r => {
+                if (r.econ < minEcon) minEcon = r.econ;
+                if (r.econ > maxEcon) maxEcon = r.econ;
+                if (r.soc < minSoc) minSoc = r.soc;
+                if (r.soc > maxSoc) maxSoc = r.soc;
+            });
+
+            // Añade márgenes
+            const rangeEcon = maxEcon - minEcon;
+            const rangeSoc = maxSoc - minSoc;
+            minEcon -= rangeEcon * 0.1;
+            maxEcon += rangeEcon * 0.1;
+            minSoc -= rangeSoc * 0.1;
+            maxSoc += rangeSoc * 0.1;
+
+            // Dibuja puntos
+            results.forEach(result => {
+                if (result.proposals >= 3 || result.name === "Tu posición") {
+                    const x = ((result.econ - minEcon) / (maxEcon - minEcon)) * 100;
+                    const y = 100 - ((result.soc - minSoc) / (maxSoc - minSoc)) * 100;
+
+                    const dot = document.createElement('div');
+                    dot.className = 'candidate-dot';
+                    dot.style.left = `${x}%`;
+                    dot.style.top = `${y}%`;
+                    dot.setAttribute('data-name', result.name);
+                    dot.style.backgroundColor = result.name === "Tu posición" ? "#d9534f" : "#0066cc";
+                    graph.appendChild(dot);
+                }
+            });
+        }
+
+        // Función para mostrar tabla de resultados
+        function showResultsTable(results) {
+            const tableBody = document.getElementById('results-table');
+            tableBody.innerHTML = '';
+
+            results.forEach(result => {
+                if (result.proposals >= 3 || result.name === "Tu posición") {
+                    const row = document.createElement('tr');
+
+                    const nameCell = document.createElement('td');
+                    nameCell.textContent = result.name === "Tu posición" ?
+                        `${result.name} (${result.proposals} propuestas)` :
+                        `${result.name} (${result.proposals} propuestas)`;
+
+                    const econCell = document.createElement('td');
+                    econCell.textContent = result.econ.toFixed(2);
+
+                    const socCell = document.createElement('td');
+                    socCell.textContent = result.soc.toFixed(2);
+
+                    const themesCell = document.createElement('td');
+                    themesCell.textContent = result.themes.join(', ');
+
+                    row.appendChild(nameCell);
+                    row.appendChild(econCell);
+                    row.appendChild(socCell);
+                    row.appendChild(themesCell);
+
+                    tableBody.appendChild(row);
+                }
+            });
+        }
+
+        // Función para mostrar temas clave
+        function showKeyThemes(results) {
+            const themesList = document.getElementById('key-themes');
+            themesList.innerHTML = '';
+
+            // Contar frecuencia de temas
+            const themeCount = {};
+            results.forEach(result => {
+                result.themes.forEach(theme => {
+                    themeCount[theme] = (themeCount[theme] || 0) + 1;
+                });
+            });
+
+            // Ordenar por frecuencia
+            const sortedThemes = Object.entries(themeCount)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 5);
+
+            sortedThemes.forEach(([theme, count]) => {
+                const li = document.createElement('li');
+                li.textContent = `${theme} (mencionado ${count} veces)`;
+                themesList.appendChild(li);
+            });
+        }
+
+        // Resto del código para el cuestionario (igual que antes)
+        // ...
+    </script>
+</body>
+</html>
